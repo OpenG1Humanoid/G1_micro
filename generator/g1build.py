@@ -39,6 +39,7 @@ def jbase(k):
 def servo_frames():
     out = {}
     for k, p in PL.items():
+        if k.startswith("_"): continue
         fr = Frame(np.array(p["o"]), x=np.array(p["x"]), z=np.array(p["z"]))
         out[k] = dict(S=fr, host=p["host"], other=p["other"], axis_pt=np.array(p["axis_pt"]),
                       axis=np.array(p["axis"]), rng=RANGE[jbase(k)])
@@ -89,9 +90,9 @@ def lid_screw_cuts(Sf):
 
 
 # ---------------------------------------------------------------- driven-side features
-def horn_boss(Sf):
+def horn_boss(Sf, stem=26.0):
     """Material for the horn socket, with a stem running into the driven G1 part."""
-    return U(rcyl(Sf, 9.3, -1.0, 3.6, 0.8), rcyl(Sf, 8.0, 2.0, 26.0, 1.5))
+    return U(rcyl(Sf, 9.3, -1.0, 3.6, 0.8), rcyl(Sf, 8.0, 2.0, stem, 1.5))
 
 
 def horn_cuts(Sf):
@@ -189,7 +190,134 @@ def near_axis(fn, pt, ax, r):
     return I(fn, cyl(Frame(pt, x=x, z=a), r, -60, 60))
 
 
+# ---------------------------------------------------------------- torso: electronics bay + front cover
+TORSO = dict(wall=2.0, cover_x=12.0, cover_ztop=400.0, cover_screw_z=(318.0, 392.0),
+             # board mounts: board rectangle (y, z) on a pad whose face is at x = face; dir = side the board is on.
+             # Layout from a free-space search of the 45 cm torso (inside width only ~52 mm at mid depth):
+             mounts=dict(
+                 pca=dict(face=-14.9, dir=+1, size=(25.4, 62.5), centre=(-8.3, 369.6), open_y=+1),     # Adafruit PCA9685, upright on the back wall,
+                                                                                          # right-angle headers, plugs toward +y
+                 promini=dict(face=21.1, dir=-1, size=(33.0, 18.0), centre=(-1.2, 374.1)),  # Arduino Pro Mini, inside the front cover
+                 imu=dict(face=20.3, dir=-1, size=(21.0, 16.0), centre=(0.0, 352.8))),      # MPU-6050 (GY-521), inside the front cover
+             # free space kept for loose parts (centre, size in x, y, z)
+             keep=dict(pca_plugs=((-10.9, 12.7, 369.6), (8.0, 16.6, 62.5)),   # right-angle plugs, in front of the board plane
+                       battery=((-2.7, -0.3, 365.1), (11.0, 45.0, 30.0)),      # 2S 300 mAh LiPo, foam-wedged
+                       ubec=((7.5, 0.0, 365.1), (8.0, 16.0, 26.0))))
+
+
+CHEST_TEXT = dict(text="G1 MICRO", font="/usr/share/fonts/opentype/inter/InterDisplay-Bold.otf",
+                  centre=(0.0, 372.6), cap=6.2, max_w=46.0, relief=0.6, tracking=0.08)   # where the G1's chest logo was
+
+
+def chest_text_sdf(Y, Z):
+    """2D signed distance (mm) of the chest lettering in the y-z plane, read from the front (robot's left = +y on the right)."""
+    from PIL import Image, ImageDraw, ImageFont
+    T = CHEST_TEXT; ppm = 24.0
+    font = ImageFont.truetype(T["font"], int(T["cap"] * ppm / 0.72))
+    widths = [font.getlength(ch) for ch in T["text"]]; gap = T["tracking"] * T["cap"] * ppm
+    W = int(sum(widths) + gap * (len(widths) - 1) + 4 * ppm); H = int(T["cap"] * ppm * 2.2)
+    im = Image.new("L", (W, H), 0); dr = ImageDraw.Draw(im); x = 2 * ppm
+    for ch, w in zip(T["text"], widths):
+        dr.text((x, H / 2), ch, font=font, fill=255, anchor="lm"); x += w + gap
+    m = np.asarray(im) > 127
+    rows, cols = np.nonzero(m); m = m[rows.min():rows.max() + 1, cols.min():cols.max() + 1]
+    m = np.pad(m, 8)
+    scale = min(T["cap"] / ((rows.max() - rows.min() + 1) / ppm), T["max_w"] / (m.shape[1] / ppm))   # mm per (1/ppm)
+    d = (ndimage.distance_transform_edt(~m) - ndimage.distance_transform_edt(m)) / ppm * scale
+    hgt, wid = m.shape[0] / ppm * scale, m.shape[1] / ppm * scale
+    u = (Y - (T["centre"][0] - wid / 2)) / wid * (m.shape[1] - 1)          # columns along +y
+    v = ((T["centre"][1] + hgt / 2) - Z) / hgt * (m.shape[0] - 1)          # rows down the chest
+    return ndimage.map_coordinates(d, [v, u], order=1, mode="constant", cval=20.0).astype(np.float32)
+
+
+def torso_envelope(base, h):
+    """Outside air, depth below the G1 outer surface, and the SDF of the filled G1 torso outline."""
+    occ = base < 0
+    def border_connected(solid_mask):
+        lab, n = ndimage.label(~solid_mask)
+        border = np.unique(np.concatenate([lab[0].ravel(), lab[-1].ravel(), lab[:, 0].ravel(), lab[:, -1].ravel(),
+                                           lab[:, :, 0].ravel(), lab[:, :, -1].ravel()]))
+        return np.isin(lab, border[border > 0])
+    # outside air: the G1 torso mesh is a thin cosmetic shell over an inner body with a ~2.5 mm gap;
+    # seal gaps under ~3 mm (1.6 mm closing) so that gap is inside the envelope, and keep the big
+    # internal cavity out (only air within 6 mm of the 6 mm-closed outer envelope counts as outside)
+    o1 = border_connected(ndimage.binary_closing(occ, iterations=max(1, int(round(1.6 / h)))))
+    o6 = border_connected(ndimage.binary_closing(occ, iterations=int(round(6.0 / h))))
+    near = ndimage.distance_transform_edt(~o6) * h < 6.0
+    outside = o1 & near & ~occ
+    depth = (ndimage.distance_transform_edt(~outside) * h).astype(np.float32)   # distance to the real outside
+    outer = np.where(outside, base, np.minimum(base, -depth)).astype(np.float32)
+    return outside, depth, outer
+
+
+def torso_interior(vol, grid, base):
+    """Hollow the G1 torso to a 2 mm skin (outside unchanged), keep the horn sockets, add a pad with a
+    locating lip for each board on the back wall, cable holes, and screw bosses for the front cover."""
+    h = grid.h
+    occ = base < 0
+    outside, depth, outer = torso_envelope(base, h)
+    # 2 mm skin that follows the G1 outer surface exactly; everything deeper is the electronics bay
+    vol = np.maximum(outer, depth - TORSO["wall"])
+    # raised G1 MICRO lettering on the chest, following the curved G1 surface (0.6 mm proud)
+    X, Y, Z = np.meshgrid(*grid.axes, indexing="ij")
+    T = CHEST_TEXT
+    txt = np.maximum.reduce([chest_text_sdf(Y, Z), base - T["relief"], -base - 0.4, 5.0 - X])
+    vol = np.minimum(vol, txt.astype(np.float32))
+    del X, Y, Z
+    np.savez_compressed(os.path.join(CACHE, "torso_env_sdf.npz"), vol=np.clip(outer, -8, 8).astype(np.float16), lo=grid.lo, h=h)  # for the head cut
+    envsdf = np.where(outside, np.float32(1.0), -depth).astype(np.float32)
+    W = WORLD
+    adds, cuts = [], []
+    for key, m in TORSO["mounts"].items():
+        (sy, sz), (cy, cz), xf, dr = m["size"], m["centre"], m["face"], m["dir"]
+        def xr(a, c): return (min(xf + dr * a, xf + dr * c), max(xf + dr * a, xf + dr * c))
+        x0, x1 = xr(-2.5, 0.0)
+        pad = boxr(W, (x0, cy - sy / 2 - 2.0, cz - sz / 2 - 2.0), (x1, cy + sy / 2 + 2.0, cz + sz / 2 + 2.0))
+        l0, l1 = xr(-0.01, 2.0); i0, i1 = xr(-1.0, 5.0)
+        lip = D(boxr(W, (l0, cy - sy / 2 - 1.9, cz - sz / 2 - 1.9), (l1, cy + sy / 2 + 1.9, cz + sz / 2 - 3.0)),
+                boxr(W, (i0, cy - sy / 2 - 0.3 - (40 if m.get("open_y") == -1 else 0), cz - sz / 2 - 0.3),
+                     (i1, cy + sy / 2 + 0.3 + (40 if m.get("open_y") == 1 else 0), cz + sz / 2 + 0.3)))   # header side left open
+        px0, px1 = xr(-30.0, -0.5)
+        posts = [boxr(W, (px0, cy + sy_ * (sy / 2 - 1) - 2.5, cz + sz_ * (sz / 2 - 1) - 2.5),
+                      (px1, cy + sy_ * (sy / 2 - 1) + 2.5, cz + sz_ * (sz / 2 - 1) + 2.5))
+                 for sy_ in (1, -1) for sz_ in (1, -1)]                     # tie the pad to the curved skin
+        adds += [pad, lip] + posts
+    # front cover screw bosses: on the split plane, against the side walls
+    xc = TORSO["cover_x"]
+    for zz in TORSO["cover_screw_z"]:
+        k = int(round((zz - grid.lo[2]) / h)); i = int(round((xc - grid.lo[0]) / h))
+        for sgn in (1, -1):
+            ys = grid.axes[1]; j0 = int(round((0 - grid.lo[1]) / h))
+            rng = range(j0, len(ys)) if sgn > 0 else range(j0, -1, -1)
+            yb = None
+            for j in rng:
+                if depth[i, j, k] < 3.2:
+                    yb = float(ys[j]) - sgn * 0.6; break
+            if yb is None: continue
+            Fr = Frame((xc, yb, zz), x=(0, 1, 0), z=(1, 0, 0))
+            adds.append(cyl(Fr, 3.3, -8.0, 9.0))
+            cuts += [cyl(Fr, d.M2_CLR, -0.01, 6.0), cyl(Fr, d.M2_HEAD, 6.0, 40), cyl(Fr, d.M2_PILOT, -8.5, 0.01)]
+    # cable entries: legs (bottom, beside the waist socket), arms (sides, behind the shoulder sockets)
+    for sgn in (1, -1):
+        # sized so a servo plug (7.8 x 4.2 mm) passes: 10 mm for each leg's six leads, 9 mm for each arm's four
+        cuts.append(cyl(Frame((-10.0, sgn * 13.0, 0), z=(0, 0, 1), x=(1, 0, 0)), 5.0, 280, 306))
+        cuts.append(cyl(Frame((-13.0, 0, 356.0), z=(0, 1, 0), x=(1, 0, 0)), 4.5, sgn * 28, sgn * 45) if sgn > 0 else
+                    cyl(Frame((-13.0, 0, 356.0), z=(0, 1, 0), x=(1, 0, 0)), 4.5, -45, -28))
+    A = grid.eval(U(*adds)); A = np.where(outside, np.maximum(A, np.float32(h)), A)   # never outside the G1 skin
+    vol = np.minimum(vol, A)
+    vol = np.maximum(vol, -grid.eval(U(*cuts)))
+    cover = grid.eval(boxr(W, (xc, -200, -200), (400, 200, TORSO["cover_ztop"])))
+    return vol, {"back": -cover, "cover": cover}
+
+
 # ---------------------------------------------------------------- per-link edit list
+def servo_envelope(Sf, pad):
+    """Bare servo case + mounting ears, grown by pad: what a neighbouring part must keep clear of."""
+    SV = d.SV; a, L, W = SV["A"], SV["L"], SV["W"]
+    return U(boxr(Sf, (-a - pad, -W / 2 - pad, SV["BOT"] - pad), (L - a + pad, W / 2 + pad, SV["TOP"] + pad)),
+             boxr(Sf, (-a - 4.7 - pad, -W / 2 - pad, SV["EAR"][0] - pad), (L - a + 4.7 + pad, W / 2 + pad, SV["EAR"][1] + pad)))
+
+
 def link_edits(name):
     adds, cuts, lids, sweeps = [], [], [], []
     for k, s in SERVOS.items():
@@ -197,18 +325,29 @@ def link_edits(name):
         if s["host"] == name:
             adds.append(housing(Sf)); cuts += [pocket(Sf), host_clear(Sf), lid_screw_cuts(Sf)]; lids.append(Sf)
         if s["other"] == name:
-            adds.append(horn_boss(Sf)); cuts += [horn_cuts(Sf), other_clear(Sf)]
+            adds.append(horn_boss(Sf, 8.0 if (name == "torso" and "shoulder" in k) else 26.0)); cuts += [horn_cuts(Sf), other_clear(Sf)]
             # rotate the host relative to this link: host is the child -> +angle, host is the parent -> -angle
             host_is_child = g1assemble_parent(s["host"]) == name
             rng = s["rng"] if not host_is_child else (-s["rng"][1], -s["rng"][0])
             sweeps.append((near_axis(cached_shape(s["host"]), s["axis_pt"], s["axis"], 24.0), s["axis_pt"], s["axis"], rng))
+    # servos housed in a neighbouring part: clear their case + ears (+0.6 mm) where they sit and swing past this part
+    J = g1.micro_joints()
+    nb_servos = [(s["S"], s["host"]) for s in SERVOS.values()] + [(a["S"], "left_knee_link") for a in ANK]
+    for Sf, host in nb_servos:
+        if host == name: continue
+        for j, (par, chi, pt, ax, lim) in J.items():
+            if {par, chi} != {name, host}: continue
+            rng = RANGE[jbase(j)]
+            host_is_child = chi == host
+            rng = rng if not host_is_child else (-rng[1], -rng[0])
+            sweeps.append((servo_envelope(Sf, 0.6), pt * S, ax, rng))
     if name == "left_knee_link":
         for a in ANK:
             Sf = a["S"]
             adds.append(housing(Sf)); cuts += [pocket(Sf), lid_screw_cuts(Sf), cyl(Sf, 10.5, -3.4, 30)]; lids.append(Sf)
         cuts.append(cyl(Frame(PP, x=(1, 0, 0), z=(0, 1, 0)), d.M2_PILOT, -30, 30))          # ankle pitch pin
     if name == "head":
-        cuts.append(cached_shape("torso", 0.3))
+        cuts += [cached_shape("torso_env", 0.3), cached_shape("torso", 0.3)]   # filled outline + the built torso: nothing hangs into the bay
     if name == "torso":
         # the upper arm (shoulder roll + yaw links) swings past the torso side: clear its path
         J = g1.micro_joints()
@@ -295,6 +434,9 @@ def build(name):
     grid = Grid(lo, hi, h)
     base = g1_sdf(name, grid)
     vol = base
+    regions = None
+    if name == "torso":   # hollow first; horn sockets, cuts and clearance sweeps are applied after
+        vol, regions = torso_interior(vol, grid, base)
     if adds:
         A = grid.eval(U(*adds))
         k = 1.5
@@ -309,6 +451,9 @@ def build(name):
             v = grid.eval(rotated(hous, pt, ax, -ang))
             sw = v if sw is None else np.minimum(sw, v)
         vol = np.maximum(vol, -sw)
+    if name == "torso":   # seal the tiny voids left between the G1's overlapping bodies inside the skin
+        occ_ = vol < 0; voids = ndimage.binary_fill_holes(occ_) & ~occ_
+        vol = np.where(voids, np.float32(-0.5 * grid.h), vol)
     # pieces: sequential lids, then body
     pieces = {}
     taken = None
@@ -318,6 +463,21 @@ def build(name):
         pieces[f"lid{i + 1}"] = np.maximum(vol, R)
         taken = R if taken is None else np.minimum(taken, R)
     pieces["body"] = vol if taken is None else np.maximum(vol, -taken)
+    # a sliver of body cut off between lids belongs to the lid it touches (one printed piece, not a loose bit)
+    if len(pieces) > 1:
+        sol = pieces["body"] < 0; lab, n = ndimage.label(sol)
+        if n > 1:
+            sizes = ndimage.sum(sol, lab, range(1, n + 1)); main = 1 + int(np.argmax(sizes))
+            for c in range(1, n + 1):
+                if c == main: continue
+                isl = lab == c; ring = ndimage.binary_dilation(isl, iterations=2) & ~isl
+                touch = {t: int((ring & (pv < 0)).sum()) for t, pv in pieces.items() if t != "body"}
+                t = max(touch, key=touch.get)
+                if touch[t] > 0:
+                    pieces[t] = np.where(isl, np.minimum(pieces[t], pieces["body"]), pieces[t])
+                    pieces["body"] = np.where(isl, np.maximum(pieces["body"], 0.5 * grid.h), pieces["body"])
+    if regions is not None:
+        pieces = {k: np.maximum(vol, R) for k, R in regions.items()}
     res = {}
     for tag, pv in pieces.items():
         occp = pv < 0

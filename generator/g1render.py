@@ -62,3 +62,24 @@ if __name__ == "__main__":
     cl = [m for m in scene({}, exclude=[l for l in LINKS if not any(t in l for t in ("knee", "ankle"))]) + rods({})]
     row([shot(cl, (260, 300, 60), "G1-style ankle: two calf servos, cranks, push rods, passive cross", W=700, H=760, sc=3.2)],
         os.path.join(R, "04_ankle.png"))
+    # torso electronics bay: cover pulled forward, boards and loose parts as coloured blocks
+    def boxmesh(c, d, col):
+        c, d = np.asarray(c, float), np.asarray(d, float)
+        V = np.array([[sx, sy, sz] for sx in (-.5, .5) for sy in (-.5, .5) for sz in (-.5, .5)]) * d + c
+        F = np.array([[0, 1, 3], [0, 3, 2], [4, 6, 7], [4, 7, 5], [0, 4, 5], [0, 5, 1], [2, 3, 7], [2, 7, 6], [0, 2, 6], [0, 6, 4], [1, 5, 7], [1, 7, 3]])
+        return (V, F, col)
+    TT = gb.TORSO; pcs = pieces("torso"); kit = []
+    cols = dict(pca=(40, 90, 200), promini=(20, 140, 120), imu=(150, 60, 170), pca_plugs=(30, 30, 30), battery=(220, 180, 40), ubec=(200, 60, 50))
+    for k, m in TT["mounts"].items():
+        (sy, sz), (cy, cz) = m["size"], m["centre"]
+        kit.append((k, boxmesh((m["face"] + m["dir"] * 1.5, cy, cz), (3.0, sy, sz), cols[k])))
+    for k, (c, dd) in TT["keep"].items():
+        kit.append((k, boxmesh(c, dd, cols[k])))
+    on_cover = {"promini", "imu"}
+    backms = [(pcs["back"][0], pcs["back"][1], (235, 235, 235))] + [m for k, m in kit if k not in on_cover]
+    covms = [(pcs["cover"][0], pcs["cover"][1], (225, 225, 230))] + [m for k, m in kit if k in on_cover]
+    tgt = np.array([0, 0, 360])
+    row([shot(backms, (330, 230, 120), "back piece, cover off: blue PCA9685 upright on the back wall, black = servo plugs (right-angle headers),"
+                                       " yellow 2S 300 mAh, red UBEC", W=760, H=720, sc=3.0, target=tgt),
+         shot(covms, (-380, 120, 60), "front cover, inside: green Pro Mini, purple MPU-6050; 4 x M2 bosses", W=600, H=720, sc=3.0,
+              target=np.array([18, 0, 360]))], os.path.join(R, "05_torso_bay.png"))

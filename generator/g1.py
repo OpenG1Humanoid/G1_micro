@@ -51,10 +51,10 @@ LINKS, JOINTS = parse()
 PELVIS_Z = 793.0     # G1 pelvis frame height at zero pose (feet on the floor)
 
 # micro robot: which G1 links are fused into one rigid micro link
-FUSE = {"pelvis": ["pelvis", "pelvis_contour_link"], "torso": ["torso_link", "logo_link"]}
+FUSE = {"pelvis": ["pelvis", "pelvis_contour_link"], "torso": ["torso_link"]}   # Unitree chest logo left off: G1 MICRO lettering instead (g1build)
 for s in ("left", "right"):
     FUSE[f"{s}_elbow"] = [f"{s}_elbow_link", f"{s}_wrist_roll_rubber_hand"]   # no wrist servo
-SKIP = {"head_link", "imu_in_torso", "imu_in_pelvis", "d435_link", "mid360_link"}
+SKIP = {"logo_link", "head_link", "imu_in_torso", "imu_in_pelvis", "d435_link", "mid360_link"}
 
 
 def world_T():
@@ -73,7 +73,57 @@ def world_T():
     return out
 
 
+# Pelvis widening (G1 micro only): the G1 pelvis is split down its middle plane and each half moved out
+# by PELVIS_WIDEN (mm at micro scale), with a straight band in between. Everything below the hips moves
+# out with its half, so the legs keep their G1 shape and the two coaxial hip-pitch servos get room.
+MICRO_S = 0.35
+PELVIS_WIDEN = float(os.environ.get("G1M_PELVIS_WIDEN", "5.0"))     # mm per side at micro scale
+
+
+def _leg_side():
+    """URDF link -> +1 / -1 for links on the left / right leg chain, 0 otherwise."""
+    par = {j["child"]: j["parent"] for j in JOINTS}
+    out = {}
+    for l in set(par) | set(par.values()):
+        s, k = 0, l
+        while k in par:
+            if k == "left_hip_pitch_link": s = 1
+            if k == "right_hip_pitch_link": s = -1
+            k = par[k]
+        out[l] = s
+    return out
+
+
+LEG_SIDE = _leg_side()
+
+# Arm stretches (G1 micro only), same idea as the pelvis: at 0.35 two MG90S-size servos can't share the
+# shoulder block (pitch + roll axes cross inside it) or the upper arm (yaw + elbow axes cross inside it).
+# The shoulder block is split across the pitch axis and its outer half moved out; the upper arm is split
+# across its length and its lower half moved down. Everything beyond the split moves with it.
+SHOULDER_WIDEN = float(os.environ.get("G1M_SHOULDER_WIDEN", "27.0"))   # mm per side at micro scale
+SHOULDER_SPLIT_Y = 44.0                                                # |y| of the split plane (micro mm)
+UPPERARM_LONGER = float(os.environ.get("G1M_UPPERARM_LONGER", "13.0")) # mm at micro scale
+UPPERARM_SPLIT_Z = 325.0                                               # z of the split plane (micro mm)
+
+
+def _below(root):
+    """URDF links on the chain from `root` outwards (root included)."""
+    kids = {}
+    for j in JOINTS: kids.setdefault(j["parent"], []).append(j["child"])
+    out, todo = set(), [root]
+    while todo:
+        k = todo.pop(); out.add(k); todo += kids.get(k, [])
+    return out
+
+
 WT = world_T()
+for _l, _s in LEG_SIDE.items():
+    if _s and _l in WT: WT[_l][1, 3] += _s * PELVIS_WIDEN / MICRO_S
+for _side, _sg in (("left", 1), ("right", -1)):
+    for _l in _below(f"{_side}_shoulder_roll_link"):
+        if _l in WT: WT[_l][1, 3] += _sg * SHOULDER_WIDEN / MICRO_S
+    for _l in _below(f"{_side}_elbow_link"):
+        if _l in WT: WT[_l][2, 3] -= UPPERARM_LONGER / MICRO_S
 
 
 def micro_links():
@@ -112,7 +162,15 @@ def link_mesh(name, s=1.0):
             M = WT[u] @ Tv
             W = (V * 1000) @ M[:3, :3].T + M[:3, 3]
             Vs.append(W); Fs.append(F + n); n += len(W)
-    V = np.concatenate(Vs) * s; F = np.concatenate(Fs)
+    V = np.concatenate(Vs); F = np.concatenate(Fs)
+    if name == "pelvis" and PELVIS_WIDEN:      # stretch: each half out by the widening, band in between
+        V = V.copy(); V[:, 1] += np.where(V[:, 1] >= 0, 1.0, -1.0) * PELVIS_WIDEN / MICRO_S
+    if name.endswith("shoulder_pitch_link") and SHOULDER_WIDEN:     # outer half of the shoulder block out
+        sg = 1.0 if name.startswith("left") else -1.0
+        V = V.copy(); V[:, 1] += np.where(sg * V[:, 1] > SHOULDER_SPLIT_Y / MICRO_S, sg, 0.0) * SHOULDER_WIDEN / MICRO_S
+    if name.endswith("shoulder_yaw_link") and UPPERARM_LONGER:      # lower half of the upper arm down
+        V = V.copy(); V[:, 2] -= np.where(V[:, 2] < UPPERARM_SPLIT_Z / MICRO_S, 1.0, 0.0) * UPPERARM_LONGER / MICRO_S
+    V = V * s
     _mesh_cache[key] = (V, F)
     return V, F
 

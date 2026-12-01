@@ -34,6 +34,10 @@ def main(link_mass_g):
     total_g1 = 0.0
     for b in root.iter("body"):
         if b.get("pos"): b.set("pos", scale_vec(b.get("pos"), S))
+        if b.get("name") in ("left_hip_pitch_link", "right_hip_pitch_link"):     # the wider micro pelvis
+            v = [float(t) for t in b.get("pos").split()]
+            v[1] += (1 if b.get("name").startswith("left") else -1) * g1.PELVIS_WIDEN / 1000.0
+            b.set("pos", " ".join(f"{t:.6g}" for t in v))
         for g in b.findall("geom"):
             if g.get("size") and g.get("type") is None:
                 g.set("size", scale_vec(g.get("size"), S))

@@ -51,7 +51,7 @@ def printed_mass(V, F):
 
 
 def servos_in(link):
-    pl = json.load(open(os.path.join(os.path.dirname(__file__), "placements.json")))
+    pl = {k: v for k, v in json.load(open(os.path.join(os.path.dirname(__file__), "placements.json"))).items() if not k.startswith("_")}
     n = sum(1 for k, p in pl.items() if p["host"] == link.replace("right_", "left_"))
     if link in ("pelvis",):
         n = 3

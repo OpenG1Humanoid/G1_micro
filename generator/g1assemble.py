@@ -44,6 +44,20 @@ def fk(q):
 _cache = {}
 
 
+def drop_specks(V, F, min_vol=5.0):
+    """Remove zero-volume decimation leftovers and specks under min_vol mm^3 (keeps the main shell and real voids)."""
+    from scipy.sparse.csgraph import connected_components
+    from scipy.sparse import coo_matrix
+    n = len(V); e = np.concatenate([F[:, [0, 1]], F[:, [1, 2]]])
+    k, lab = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(n, n)), directed=False)
+    if k == 1: return V, F
+    fl = lab[F[:, 0]]; T = V[F]
+    vol = np.bincount(fl, np.einsum("ij,ij->i", T[:, 0], np.cross(T[:, 1], T[:, 2])) / 6, minlength=k)
+    keep = np.abs(vol) >= min_vol
+    F = F[keep[fl]]; used = np.unique(F); remap = -np.ones(n, int); remap[used] = np.arange(len(used))
+    return V[used], remap[F]
+
+
 def pieces(link):
     """dict piece -> (V, F) in zero-pose robot coordinates for any link (right = mirrored left)."""
     if link in _cache: return _cache[link]
@@ -51,7 +65,7 @@ def pieces(link):
     z = np.load(os.path.join(CACHE, src + ".npz"))
     out = {}
     for k in sorted(set(f[:-2] for f in z.files)):
-        V, F = z[k + "_V"], z[k + "_F"]
+        V, F = drop_specks(z[k + "_V"], z[k + "_F"])
         if link.startswith("right_"):
             V = V * MIR; F = F[:, ::-1]
         out[k] = (V, F)
