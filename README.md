@@ -20,9 +20,9 @@ These are **the Unitree G1 parts scaled to 0.35** (about 45 cm tall) with your *
    - Both cranks turning the same way gives **pitch**; turning opposite ways gives **roll**.
 6. **The torso is hollow and comes apart.** The G1 torso is now a 2 mm skin that follows the G1 outside exactly, with a front cover that comes off. Inside is the electronics bay (see below). The G1's Unitree chest logo is left off (at this scale it turned into a smudge); the cover carries raised **G1 MICRO** lettering in its place.
 7. **Three G1 parts are stretched so two servos fit.** At 0.35 two servos can't share some G1 parts, because their joint axes cross inside the part. Those parts are split across the crossing and the two halves moved apart, so each half keeps the G1 shape with a straight band between:
-   - **Pelvis:** 5 mm wider each side (hip pitch servos). The legs sit 5 mm further out.
-   - **Shoulder block:** 27 mm longer outwards (shoulder pitch + roll servos). The arms sit 27 mm further out.
-   - **Upper arm:** 13 mm longer (shoulder yaw + elbow servos).
+   - **Pelvis:** 9 mm wider each side (the two hip pitch servos sit back to back across the middle). The legs sit 9 mm further out.
+   - **Shoulder block:** 30.5 mm longer outwards (shoulder pitch + roll servos). The arms sit 30.5 mm further out.
+   - **Upper arm:** 15 mm longer (shoulder yaw + elbow servos).
 8. **Servos are kept clear of the neighbouring parts.** Every part is trimmed where a servo housed in the next part sits or swings past, through that joint's range.
 
 ![lids](renders/03_lids.png)
@@ -40,7 +40,7 @@ These are **the Unitree G1 parts scaled to 0.35** (about 45 cm tall) with your *
 | shoulder_pitch | shoulder_pitch_link | torso | −175 … 120 |
 | shoulder_roll | shoulder_pitch_link | shoulder_roll_link | −20 … 120 (left) |
 | shoulder_yaw | shoulder_yaw_link | shoulder_roll_link | −120 … 120 |
-| elbow | shoulder_yaw_link | elbow (forearm + hand) | −60 … 120 |
+| elbow | shoulder_yaw_link | elbow (forearm + hand) | −50 … 120 |
 
 That's 21 servos. There are no wrist joints: the G1 wrist roll link and rubber hand are fused to the forearm.
 
@@ -54,13 +54,29 @@ That's 21 servos. There are no wrist joints: the G1 wrist roll link and rubber h
 Everything else is the plain G1 surface.
 
 ## Servos
-Every pocket is the same 23 × 12 mm micro-servo size, so either servo family drops in.
+**Every pocket is sized for its own servo, from the TowerPro datasheets** (`SERVO_TYPES` in `generator/design.py`):
+
+| | MG92B pockets (15) | MG90S pockets (6) |
+|---|---|---|
+| Servo: bottom to spline top | 35.0 mm | 32.5 mm |
+| Servo case | 23.0 × 12.2 mm | 23.0 × 12.4 mm |
+| Pocket depth below the spline top | 35.4 mm | 32.9 mm |
+| Pocket length × width | 23.6 × 12.6 mm | 23.6 × 12.8 mm |
+| Ear slot (below the spline top) | 9.3 – 16.2 mm, 33.6 mm long | same |
+
+Both types share the same top end (round gear tower, spline, ears); the MG92B's alloy middle case is 2.5 mm taller. The servo sits on the pocket floor, so the spline comes out at the joint axis.
+
+![servo pockets](renders/06_servo_pockets.png)
+
+**Cable slots are at the spline end**, where these servos' leads come out, from the pocket floor up 10 mm, running out through the part to open air. The waist servo's slot runs along the floor past the case end and then up beside it to the top of the pelvis, next to the torso's cable holes.
+
+**Print the two fit-test pockets first** (`STL/print/fit_test/servo_pocket_MG92B_*` and `_MG90S_*`): they are cut exactly like the robot's pockets. If your servo drops in, the lid closes and the lead lies in the slot, every pocket of that type will fit.
 
 **With the PCA9685 + Pro Mini electronics (below) the servos must be PWM servos:**
 - **MG92B (about 3.5 kg·cm at 6 V):** all leg joints including the 4 ankle cranks, waist, and shoulder pitch (15 servos).
 - **MG90S (about 2.2 kg·cm at 6 V):** shoulder roll, shoulder yaw and elbow (6 servos).
 
-The Feetech bus servos (STS3032 4.5 kg·cm legs, SCS0009 arms) are stronger and report their position, which helps with getting up. But they talk on a serial bus, so a PCA9685 can't drive them. To use them instead, drop the PCA9685 and drive the bus from the Pro Mini's serial port through a small half-duplex adapter. Measure your servo against `SV` in `generator/design.py` first.
+The Feetech bus servos (STS3032 4.5 kg·cm legs, SCS0009 arms) are stronger and report their position, which helps with getting up. But they talk on a serial bus, so a PCA9685 can't drive them. To use them instead, drop the PCA9685 and drive the bus from the Pro Mini's serial port through a small half-duplex adapter. Measure your servo against `SERVO_TYPES` in `generator/design.py` first.
 
 **Estimated mass is ~850 g**: ~410 g PLA, ~375 g servos, ~65 g electronics (`parts.md`). Hip-to-knee is 118 mm.
 
@@ -120,13 +136,12 @@ Program the Pro Mini through its FTDI header with the cover off.
 - 8 × M2 ball links
 - 4 × M2 ball studs or M2 × 10 screws (heel)
 - 4 × M2 × 12 (ankle cross pins)
-- Foam pads under servos shorter than 31 mm
 - Torso: 4 × M2 × 8 (front cover), double-sided foam tape, a small switch on the battery lead
 
 ## Assembling a joint
-1. Put the servo in its pocket and fit the lid (2 × M2 screws).
+1. Put the servo in its pocket, lead into the slot at the spline end, and fit the lid (2 × M2 screws).
 2. Screw the trimmed cross horn into the socket in the driven G1 part.
-3. Push that part onto the spline at the joint's zero angle.
+3. Centre the servo, then push that part onto the spline at the joint's zero angle, on whichever spline tooth lines the horn up with its socket (trim the last few degrees in software).
 4. Fit the horn centre screw through the access hole in the driven part.
 5. For an ankle: fit single-arm horns as cranks pointing sideways (outer servo outward, inner servo inward), run the rods with ball links to the heel studs, and pin the cross with the two M2 pins.
 
@@ -157,25 +172,31 @@ export OPENG1_STL=.../humanoid/STL                              # your repo, for
 cd generator
 g++ -O3 -o voxelize voxelize.cpp; g++ -O3 -o dist dist.cpp; g++ -O3 -o decimate decimate.cpp; g++ -O3 -o raster raster.cpp
 python place.py       # servo placement in the scaled G1 parts (placements.json is included)
+python replan.py; python pelvis_pair.py; python replan.py   # only after changing servo sizes: re-place clashing servos
 python g1build.py     # edits every left/centre part (~25 min) -> g1_cache/
 python g1export.py    # STLs, SCAD, parts.md, masses, sim, fit test
-python g1check.py; python torso_bay.py; python g1render.py
+python g1check.py; python servo_fit_check.py; python torso_bay.py; python g1render.py
 ```
 The scale is `S` in `g1build.py` / `place.py`. Servo dimensions, horn and clearances are in `design.py`.
 
 ## Checks run
 - All pieces are watertight and in one piece (`report/mesh_check.json`).
-- **Servo clearance:** no servo overlaps another servo, in its own part or the parts either side of its joints, and no servo touches a neighbouring part, anywhere in the joint ranges (checked case + mounting ears).
+- **Servo fit** (`report/servo_fit.json`, `generator/servo_fit_check.py`): every pocket in the built parts against the datasheet servo (case, round gear tower, spline, ears, the first 4 mm of lead).
+  - Nothing touches the plastic.
+  - There is 0.2–0.5 mm of play all round.
+  - Every cable slot reaches open air, 2–15 mm from the case end.
+- **Servo clearance:** no servo overlaps another servo, in its own part or the parts either side of its joints. No servo touches a neighbouring part anywhere in the joint ranges (closest 0.6 mm; checked case, gear tower and ears).
+- **Printed parts you keep** (`report/keep_check_*.json`, `generator/keep_check.py`): the old parts placed in the new robot, every joint next to them moved through its range.
 - **Pose checks** (`report/pose_check.json`, G1 joint angles): every part against every other part. All 10 working poses are clear:
   - zero pose, arms down, squat, T-pose, arms up, arms forward, walking sway, a step, a waist + hip turn, and push-up arms
 - **Torso bay** (`report/torso_bay.json`): every board and loose part above checked against the built torso, 0 % overlap.
 - **Limits to know:**
   - **Arms straight down** now clear the hips without shoulder roll (the arms sit further out).
   - **Arms straight up:** this needs about 50° of shoulder roll to clear your wide dome head.
-  - **Forearms printed from the first version** fit, but stop the elbow at −45°.
+  - **Elbow:** −50 … 120°. Folded further, the forearm pinches the shoulder yaw servo's lead. With the forearms from the first print, stop at −45°.
 
 ## Not yet verified
-- **Only the first version has been printed.** This version fixes the servo overlaps found in assembly (pelvis, shoulder block, upper arm) and the thigh/ankle-servo clash; `REPRINT.md` lists what to reprint.
+- **Printed so far:** the first version, which has been printed and partly assembled. This version sizes every pocket to the real servos and moves the cable slots to the spline end. `REPRINT.md` lists what to reprint and what to keep.
 - **The sim model has not been loaded in MuJoCo here.** It is Unitree's model with lengths, masses and actuators changed. It models the ankle as direct pitch/roll joints, the same way Unitree's own model treats the real G1's rod ankle.
-- **Servo envelope:** the Feetech spline position is inferred from datasheets.
+- **Servo sizes are datasheet sizes, not measured here.** Datasheets for these servos disagree by a few tenths of a millimetre, so the pockets take the largest value plus clearance. The fit-test pockets are there to confirm this on your servos before printing the robot.
 - **Electronics:** board and battery sizes are datasheet sizes. Your UBEC and battery may differ; change `TORSO` in `generator/g1build.py` and rerun `torso_bay.py`. The wiring has not been routed in CAD, and the bay is tight.

@@ -40,9 +40,9 @@ def prism(o, ax, r, z0, z1, col, n=14):
 
 
 def servo_ms(Sf):
-    SV = d.SV; a, L, W = SV["A"], SV["L"], SV["W"]
+    d.use(getattr(Sf, "kind", "MG92B")); SV = d.SV; a, L, W = SV["A"], SV["L"], SV["W"]
     return [box(Sf, (-a, -W / 2, SV["BOT"]), (L - a, W / 2, SV["TOP"]), C_SERVO),
-            box(Sf, (-a - 4.7, -W / 2, -13.0), (L - a + 4.7, W / 2, -11.5), C_SERVO),
+            box(Sf, (-a - 4.6, -W / 2, -14.0), (L - a + 4.6, W / 2, -11.5), C_SERVO),
             prism(Sf.o, Sf.R[:, 2], 2.4, SV["TOP"], 0.0, C_SPLINE)]
 
 
@@ -58,7 +58,7 @@ def horn_ms(Sf, crank=False):
 
 def screws_ms(Sf):
     ms = []
-    for p in gb.lid_screws():
+    for p in gb.lid_screws(getattr(Sf, "kind", "MG92B")):
         o = Sf.world(p); n = Sf.R[:, 1]
         ms += [prism(o, n, 0.95, -5.0, 3.0, C_SCREW, 10), prism(o, n, 1.9, 3.0, 4.6, C_SCREW, 14)]
     return ms
@@ -324,7 +324,7 @@ if __name__ == "__main__":
     if "anims" in which:
         data["anims"] = {}
         for j in JOINTS: data["anims"][j] = make_anim(j); print("anim", j, flush=True)
-    data["steps"] = [dict(f0=0, f1=PH["servo"][1], text="Servo drops into its pocket, lead through the cable slot"),
+    data["steps"] = [dict(f0=0, f1=PH["servo"][1], text="Servo drops into its pocket; the lead leaves through the slot at the spline end"),
                      dict(f0=PH["lid"][0], f1=PH["lid"][1], text="Lid goes on"),
                      dict(f0=PH["screws"][0], f1=PH["screws"][1], text="2 × M2 × 8 screws through the lid"),
                      dict(f0=PH["horn"][0], f1=NF - 1, text="Horn and the driven part push onto the spline at zero")]

@@ -1,0 +1,266 @@
+[
+ {
+  "servo": "left_hip_pitch",
+  "type": "MG92B",
+  "part": "pelvis",
+  "poke_into_plastic_mm": {
+   "case": 0.0,
+   "tower": 0.0,
+   "spline": 0.0,
+   "ears": 0.0,
+   "cable": 0.0
+  },
+  "play_mm": {
+   "below": 0.5,
+   "cable_end": 0.5,
+   "far_end": 0.5,
+   "body_side": 0.25,
+   "lid_side": 0.25
+  },
+  "cable_route": "end",
+  "cable_reaches_air_mm": 8.0,
+  "closest_neighbour_mm": 1.93,
+  "closest_where": "left_hip_pitch_link at left_hip_pitch -120 deg",
+  "ok": true
+ },
+ {
+  "servo": "left_hip_roll",
+  "type": "MG92B",
+  "part": "left_hip_pitch_link",
+  "poke_into_plastic_mm": {
+   "case": 0.0,
+   "tower": 0.0,
+   "spline": 0.0,
+   "ears": 0.0,
+   "cable": 0.0
+  },
+  "play_mm": {
+   "below": 0.4,
+   "cable_end": 0.5,
+   "far_end": 0.5,
+   "body_side": 0.25,
+   "lid_side": 0.25
+  },
+  "cable_route": "end",
+  "cable_reaches_air_mm": 2.0,
+  "closest_neighbour_mm": 1.5,
+  "closest_where": "left_hip_roll_link at left_hip_roll 45 deg",
+  "ok": true
+ },
+ {
+  "servo": "left_hip_yaw",
+  "type": "MG92B",
+  "part": "left_hip_yaw_link",
+  "poke_into_plastic_mm": {
+   "case": 0.0,
+   "tower": 0.0,
+   "spline": 0.0,
+   "ears": 0.0,
+   "cable": 0.0
+  },
+  "play_mm": {
+   "below": 0.4,
+   "cable_end": 0.5,
+   "far_end": 0.5,
+   "body_side": 0.25,
+   "lid_side": 0.25
+  },
+  "cable_route": "end",
+  "cable_reaches_air_mm": 3.5,
+  "closest_neighbour_mm": 3.3,
+  "closest_where": "left_hip_roll_link at left_hip_yaw -40 deg",
+  "ok": true
+ },
+ {
+  "servo": "left_knee",
+  "type": "MG92B",
+  "part": "left_hip_yaw_link",
+  "poke_into_plastic_mm": {
+   "case": 0.0,
+   "tower": 0.0,
+   "spline": 0.0,
+   "ears": 0.0,
+   "cable": 0.0
+  },
+  "play_mm": {
+   "below": 0.4,
+   "cable_end": 0.5,
+   "far_end": 0.5,
+   "body_side": 0.25,
+   "lid_side": 0.25
+  },
+  "cable_route": "end",
+  "cable_reaches_air_mm": 2.0,
+  "closest_neighbour_mm": 0.73,
+  "closest_where": "left_knee_link at left_knee -5 deg",
+  "ok": true
+ },
+ {
+  "servo": "waist_yaw",
+  "type": "MG92B",
+  "part": "pelvis",
+  "poke_into_plastic_mm": {
+   "case": 0.0,
+   "tower": 0.0,
+   "spline": 0.0,
+   "ears": 0.0,
+   "cable": 0.0
+  },
+  "play_mm": {
+   "below": 0.4,
+   "cable_end": 0.5,
+   "far_end": 0.5,
+   "body_side": 0.25,
+   "lid_side": 0.25
+  },
+  "cable_route": "up",
+  "cable_reaches_air_mm": 15.0,
+  "closest_neighbour_mm": 3.3,
+  "closest_where": "torso at waist_yaw -90 deg",
+  "ok": true
+ },
+ {
+  "servo": "left_shoulder_pitch",
+  "type": "MG92B",
+  "part": "left_shoulder_pitch_link",
+  "poke_into_plastic_mm": {
+   "case": 0.0,
+   "tower": 0.0,
+   "spline": 0.0,
+   "ears": 0.0,
+   "cable": 0.0
+  },
+  "play_mm": {
+   "below": 0.4,
+   "cable_end": 0.5,
+   "far_end": 0.5,
+   "body_side": 0.25,
+   "lid_side": 0.25
+  },
+  "cable_route": "end",
+  "cable_reaches_air_mm": 2.0,
+  "closest_neighbour_mm": 0.6,
+  "closest_where": "torso at left_shoulder_pitch 120 deg",
+  "ok": true
+ },
+ {
+  "servo": "left_shoulder_roll",
+  "type": "MG90S",
+  "part": "left_shoulder_pitch_link",
+  "poke_into_plastic_mm": {
+   "case": 0.0,
+   "tower": 0.0,
+   "spline": 0.0,
+   "ears": 0.0,
+   "cable": 0.0
+  },
+  "play_mm": {
+   "below": 0.4,
+   "cable_end": 0.5,
+   "far_end": 0.5,
+   "body_side": 0.25,
+   "lid_side": 0.25
+  },
+  "cable_route": "end",
+  "cable_reaches_air_mm": 2.0,
+  "closest_neighbour_mm": 0.75,
+  "closest_where": "left_shoulder_roll_link at left_shoulder_roll 120 deg",
+  "ok": true
+ },
+ {
+  "servo": "left_shoulder_yaw",
+  "type": "MG90S",
+  "part": "left_shoulder_yaw_link",
+  "poke_into_plastic_mm": {
+   "case": 0.0,
+   "tower": 0.0,
+   "spline": 0.0,
+   "ears": 0.0,
+   "cable": 0.0
+  },
+  "play_mm": {
+   "below": 0.4,
+   "cable_end": 0.5,
+   "far_end": 0.5,
+   "body_side": 0.25,
+   "lid_side": 0.25
+  },
+  "cable_route": "end",
+  "cable_reaches_air_mm": 4.0,
+  "closest_neighbour_mm": 0.7,
+  "closest_where": "left_elbow at left_elbow -60 deg",
+  "ok": true
+ },
+ {
+  "servo": "left_elbow",
+  "type": "MG90S",
+  "part": "left_shoulder_yaw_link",
+  "poke_into_plastic_mm": {
+   "case": 0.0,
+   "tower": 0.0,
+   "spline": 0.0,
+   "ears": 0.0,
+   "cable": 0.0
+  },
+  "play_mm": {
+   "below": 0.4,
+   "cable_end": 0.5,
+   "far_end": 0.5,
+   "body_side": 0.25,
+   "lid_side": 0.25
+  },
+  "cable_route": "end",
+  "cable_reaches_air_mm": 2.0,
+  "closest_neighbour_mm": 1.92,
+  "closest_where": "left_elbow at left_elbow 40 deg",
+  "ok": true
+ },
+ {
+  "servo": "ankle_outer",
+  "type": "MG92B",
+  "part": "left_knee_link",
+  "poke_into_plastic_mm": {
+   "case": 0.0,
+   "tower": 0.0,
+   "spline": 0.0,
+   "ears": 0.0,
+   "cable": 0.0
+  },
+  "play_mm": {
+   "below": 0.5,
+   "cable_end": 0.5,
+   "far_end": 0.5,
+   "body_side": 0.25,
+   "lid_side": 0.25
+  },
+  "cable_route": "end",
+  "cable_reaches_air_mm": 2.0,
+  "closest_neighbour_mm": 0.72,
+  "closest_where": "left_hip_yaw_link at left_knee -5 deg",
+  "ok": true
+ },
+ {
+  "servo": "ankle_inner",
+  "type": "MG92B",
+  "part": "left_knee_link",
+  "poke_into_plastic_mm": {
+   "case": 0.0,
+   "tower": 0.0,
+   "spline": 0.0,
+   "ears": 0.0,
+   "cable": 0.0
+  },
+  "play_mm": {
+   "below": 0.5,
+   "cable_end": 0.5,
+   "far_end": 0.5,
+   "body_side": 0.25,
+   "lid_side": 0.25
+  },
+  "cable_route": "end",
+  "cable_reaches_air_mm": 2.0,
+  "closest_neighbour_mm": 8.0,
+  "closest_where": "left_hip_yaw_link at left_knee -5 deg",
+  "ok": true
+ }
+]

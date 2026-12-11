@@ -77,7 +77,7 @@ def world_T():
 # by PELVIS_WIDEN (mm at micro scale), with a straight band in between. Everything below the hips moves
 # out with its half, so the legs keep their G1 shape and the two coaxial hip-pitch servos get room.
 MICRO_S = 0.35
-PELVIS_WIDEN = float(os.environ.get("G1M_PELVIS_WIDEN", "5.0"))     # mm per side at micro scale
+PELVIS_WIDEN = float(os.environ.get("G1M_PELVIS_WIDEN", "9.0"))     # mm per side at micro scale
 
 
 def _leg_side():
@@ -100,9 +100,9 @@ LEG_SIDE = _leg_side()
 # shoulder block (pitch + roll axes cross inside it) or the upper arm (yaw + elbow axes cross inside it).
 # The shoulder block is split across the pitch axis and its outer half moved out; the upper arm is split
 # across its length and its lower half moved down. Everything beyond the split moves with it.
-SHOULDER_WIDEN = float(os.environ.get("G1M_SHOULDER_WIDEN", "27.0"))   # mm per side at micro scale
+SHOULDER_WIDEN = float(os.environ.get("G1M_SHOULDER_WIDEN", "30.5"))   # mm per side at micro scale
 SHOULDER_SPLIT_Y = 44.0                                                # |y| of the split plane (micro mm)
-UPPERARM_LONGER = float(os.environ.get("G1M_UPPERARM_LONGER", "13.0")) # mm at micro scale
+UPPERARM_LONGER = float(os.environ.get("G1M_UPPERARM_LONGER", "15.0")) # mm at micro scale
 UPPERARM_SPLIT_Z = 325.0                                               # z of the split plane (micro mm)
 
 

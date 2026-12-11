@@ -14,10 +14,10 @@ def box_local(Sf, lo, hi, col):
 
 
 def servo(Sf, off=0.0):
-    SV = d.SV; a, L, W = SV["A"], SV["L"], SV["W"]
+    d.use(getattr(Sf, "kind", "MG92B")); SV = d.SV; a, L, W = SV["A"], SV["L"], SV["W"]
     S2 = Sf.shifted(Sf.R[:, 1] * off) if off else Sf
     return [box_local(S2, (-a, -W / 2, SV["BOT"]), (L - a, W / 2, SV["TOP"]), SERVO_C),                      # case
-            box_local(S2, (-a - 4.7, -W / 2, -13.0), (L - a + 4.7, W / 2, -11.5), SERVO_C),                   # ears
+            box_local(S2, (-a - 4.6, -W / 2, -14.0), (L - a + 4.6, W / 2, -11.5), SERVO_C),                   # ears
             box_local(S2, (-2.4, -2.4, SV["TOP"]), (2.4, 2.4, 0), (230, 230, 235))]                             # spline (white)
 
 

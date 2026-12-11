@@ -17,6 +17,17 @@ SERVO_G = {"STS3032": 20.0, "SCS0009": 13.2}
 LEG_TORQUE, ARM_TORQUE = 0.44, 0.225     # N m stall (4.5 / 2.3 kg cm)
 
 
+def gb_range(joint_name):
+    """micro joint range (rad) from g1build.RANGE, signs mirrored for the right side like the servos."""
+    import math
+    from g1build import RANGE
+    n = joint_name.replace("_joint", ""); base = n.replace("left_", "").replace("right_", "")
+    if base not in RANGE: return None
+    lo, hi = RANGE[base]
+    if n.startswith("right_") and base in ("hip_roll", "shoulder_roll"): lo, hi = -hi, -lo
+    return math.radians(lo), math.radians(hi)
+
+
 def scale_vec(s, k):
     return " ".join(f"{float(v) * k:.6g}" for v in s.split())
 
@@ -32,11 +43,28 @@ def main(link_mass_g):
     for f in used:
         shutil.copy(os.path.join(g1.G1, "meshes", f), os.path.join(out_dir, "meshes", f))
     total_g1 = 0.0
+    import numpy as np
+    parent = {c: p for p in root.iter() for c in p}
+    def qR(q):
+        w, x, y, z = np.asarray(q, float) / np.linalg.norm(q)
+        return np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)],
+                         [2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)],
+                         [2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)]])
+    Rw = {}
+    def world_R(b):
+        if b is None or b.tag != "body": return np.eye(3)
+        if b not in Rw: Rw[b] = world_R(parent.get(b)) @ qR([float(t) for t in b.get("quat", "1 0 0 0").split()])
+        return Rw[b]
+    # the micro's stretches, as world-frame shifts of the moved bodies (m): wider pelvis, longer shoulder block, longer upper arm
+    STRETCH = {}
+    for side, sg in (("left", 1.0), ("right", -1.0)):
+        STRETCH[f"{side}_hip_pitch_link"] = np.array([0, sg * g1.PELVIS_WIDEN, 0]) / 1000.0
+        STRETCH[f"{side}_shoulder_roll_link"] = np.array([0, sg * g1.SHOULDER_WIDEN, 0]) / 1000.0
+        STRETCH[f"{side}_elbow_link"] = np.array([0, 0, -g1.UPPERARM_LONGER]) / 1000.0
     for b in root.iter("body"):
         if b.get("pos"): b.set("pos", scale_vec(b.get("pos"), S))
-        if b.get("name") in ("left_hip_pitch_link", "right_hip_pitch_link"):     # the wider micro pelvis
-            v = [float(t) for t in b.get("pos").split()]
-            v[1] += (1 if b.get("name").startswith("left") else -1) * g1.PELVIS_WIDEN / 1000.0
+        if b.get("name") in STRETCH:
+            v = np.array([float(t) for t in b.get("pos").split()]) + world_R(parent.get(b)).T @ STRETCH[b.get("name")]
             b.set("pos", " ".join(f"{t:.6g}" for t in v))
         for g in b.findall("geom"):
             if g.get("size") and g.get("type") is None:
@@ -73,9 +101,11 @@ def main(link_mass_g):
         if j.get("type") == "free" or not n: continue
         arm = any(t in n for t in ("shoulder", "elbow"))
         tq = ARM_TORQUE if arm and "shoulder_pitch" not in n else LEG_TORQUE
-        lo, hi = j.get("range").split()
+        lo, hi = [float(t) for t in j.get("range").split()]
+        mr = gb_range(n)
+        if mr is not None: lo, hi = max(lo, mr[0]), min(hi, mr[1])        # what the printed parts allow
         ET.SubElement(act, "position", name=n.replace("_joint", ""), joint=n, kp=f"{2.5 if arm else 6.0}",
-                      forcerange=f"-{tq} {tq}", ctrlrange=f"{lo} {hi}")
+                      forcerange=f"-{tq} {tq}", ctrlrange=f"{lo:.4f} {hi:.4f}")
     for s in root.iter("sensor"):
         root.remove(s); break
     # floor

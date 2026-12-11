@@ -22,24 +22,45 @@ from sdf import *
 # ------------------------------------------------------------------ servo envelope
 # Servo frame S: origin at the top of the output spline, +z out of the spline,
 # +x along the long side of the case (spline is SV_A from the near end), y across.
-SV = dict(
-    L=23.2,          # case length         (MG90S 22.8, MG92B 22.8, STS3032/SCS0009 23.2)
-    W=12.2,          # case width          (12.0-12.2)
-    A=6.0,           # spline centre to near end of case
-    TOP=-6.3,        # case top face, below spline top
-    BOT=-31.0,       # case bottom (MG92B 31; MG90S/STS3032 28.5 -> use the foam pad)
-    EAR=(-15.5, -9.5),   # band the mounting ears can sit in (generous)
-    EARLEN=32.6,     # tip to tip of the ears
-)
-CL = 0.15            # clearance per side around the case
+# Two servo types, from the TowerPro datasheets (A total height to spline top, B length, C height to the
+# top of the gear tower, D width, E ear tip to tip, F bottom to underside of the ears):
+#   MG92B  A 35.0  B 22.8-23  C 31.0  D 12.0-12.2  E 31.0-31.5  F 21-22.8   (hips, knees, ankles, waist, shoulder pitch)
+#   MG90S  A 32.5  B 22.8     C 28.4  D 12.2-12.4  E 32.1       F 18.5      (shoulder roll, shoulder yaw, elbow)
+# Both share the same top end (gear tower, spline, ears); the MG92B's alloy middle case is 2.5 mm taller.
+# The cable leaves the case at the SPLINE end, just above the bottom cover.
+SERVO_TYPES = {
+    "MG92B": dict(L=23.0, W=12.2, A=6.1, TOP=-6.0, BOT=-35.0, EAR=(-16.0, -9.5), EARLEN=32.6),
+    "MG90S": dict(L=23.0, W=12.4, A=6.1, TOP=-6.0, BOT=-32.5, EAR=(-16.0, -9.5), EARLEN=32.6),
+}
+#   L, W   case length / width (largest datasheet value)       A    spline centre to the near (cable) end
+#   TOP    flat top of the case, below the spline top (the round gear tower above it sits in a r 6.5 relief)
+#   BOT    case bottom, below the spline top                   EAR  band the ears can sit in (covers both readings of F)
+MG90S_JOINTS = {"shoulder_roll", "shoulder_yaw", "elbow"}
+CL = 0.3             # clearance at each end of the case (FDM holes print small)
+CLW = 0.2            # clearance each side across the case (the lid clamps it)
 WALL = 1.6           # 4 perimeters at 0.4 mm
-LTOL = 0.6           # extra depth below the case (foam pad)
-X0 = -SV["A"] - CL                     # -6.15
-X1 = SV["L"] - SV["A"] + CL            # 17.35
-HW = SV["W"] / 2 + CL                  # 6.25
-ZB = SV["BOT"] - LTOL                  # -31.6
-FLOOR = ZB - WALL                      # -33.2
-TOPW = SV["TOP"] + WALL                # -4.7   (top wall of a yoke-type housing)
+LTOL = 0.4           # extra depth below the case
+CABLE = (2.2, 10.0, 12.0)  # cable slot: half width, height above the pocket floor, length out past the case end
+
+
+def kind_of(joint):
+    j = joint.replace("left_", "").replace("right_", "")
+    return "MG90S" if j in MG90S_JOINTS else "MG92B"
+
+
+def use(kind):
+    """Switch the module-level servo numbers (SV, X0, X1, HW, ZB, FLOOR, TOPW) to one servo type."""
+    global SV, X0, X1, HW, ZB, FLOOR, TOPW, KIND
+    KIND = kind; SV = SERVO_TYPES[kind]
+    X0 = -SV["A"] - CL                     # -6.4   (cable end)
+    X1 = SV["L"] - SV["A"] + CL            # 17.2
+    HW = SV["W"] / 2 + CLW                 # MG92B 6.3, MG90S 6.4
+    ZB = SV["BOT"] - LTOL                  # MG92B -35.4, MG90S -32.9
+    FLOOR = ZB - WALL
+    TOPW = SV["TOP"] + WALL
+
+
+use("MG92B")
 
 # horn: the 4-arm cross horn that comes with the servo, arms snipped to 13 mm tip-to-tip
 HORN = dict(hub_r=3.9, reach=6.6, w_in=5.0, w_out=4.2, z0=-0.8, z1=1.4)
@@ -139,7 +160,7 @@ def pocket(S, kind):
         boxr(S, (X0, -HW, ZB), (X1, HW, SV["TOP"] + 0.01)),
         boxr(S, (X0 - e - 0.3, -HW, SV["EAR"][0] - 0.2), (X1 + e + 0.3, HW, SV["EAR"][1] + 0.2)),
         cyl(S, 3.6, ZB - 0.8, ZB + 0.1),                            # rear shaft (double-shaft servos)
-        boxr(S, (X1 - 0.6, -2.2, ZB), (X1 + WALL + 1.5, 2.2, SV["EAR"][0])),   # cable slot
+        boxr(S, (X0 - CABLE[2], -CABLE[0], ZB), (X0 + 0.6, CABLE[0], ZB + CABLE[1])),   # cable slot (spline end)
     ]
     if kind == "yoke":
         cuts += [cyl(S, 6.45, SV["TOP"] - 0.1, 8.0),

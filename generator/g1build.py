@@ -29,7 +29,7 @@ WALL = 1.2
 # micro joint ranges (deg): G1 limits, clipped to what the servos and the shapes allow
 RANGE = {"hip_pitch": (-130, 90), "hip_roll": (-25, 90), "hip_yaw": (-90, 90), "knee": (-5, 140),
          "waist_yaw": (-90, 90), "shoulder_pitch": (-175, 120), "shoulder_roll": (-20, 120),
-         "shoulder_yaw": (-120, 120), "elbow": (-60, 120), "ankle_pitch": (-45, 30), "ankle_roll": (-15, 15)}
+         "shoulder_yaw": (-120, 120), "elbow": (-50, 120), "ankle_pitch": (-45, 30), "ankle_roll": (-15, 15)}
 
 
 def jbase(k):
@@ -41,8 +41,12 @@ def servo_frames():
     for k, p in PL.items():
         if k.startswith("_"): continue
         fr = Frame(np.array(p["o"]), x=np.array(p["x"]), z=np.array(p["z"]))
-        out[k] = dict(S=fr, host=p["host"], other=p["other"], axis_pt=np.array(p["axis_pt"]),
-                      axis=np.array(p["axis"]), rng=RANGE[jbase(k)])
+        # horn socket frame: a servo spun about its own axis after printing keeps the socket of the first print
+        # (the horn just goes onto the spline at the tooth that lines up with the socket)
+        hf = Frame(np.array(p["o"]), x=np.array(p.get("horn_x", p["x"])), z=np.array(p["z"]))
+        fr.kind = d.kind_of(k)
+        out[k] = dict(S=fr, Hf=hf, host=p["host"], other=p["other"], axis_pt=np.array(p["axis_pt"]),
+                      axis=np.array(p["axis"]), rng=RANGE[jbase(k)], kind=d.kind_of(k), cable=p.get("cable", "end"))
     return out
 
 
@@ -50,40 +54,60 @@ SERVOS = servo_frames()
 MIRV = np.array([1, -1, 1.0])
 for k in [k for k in SERVOS if k.startswith("left_")]:
     s = SERVOS[k]; Sf = s["S"]
+    Hf = s["Hf"]
+    Sr = Frame(Sf.o * MIRV, x=Sf.R[:, 0] * MIRV, z=Sf.R[:, 2] * MIRV); Sr.kind = Sf.kind
     SERVOS[k.replace("left_", "right_")] = dict(
-        S=Frame(Sf.o * MIRV, x=Sf.R[:, 0] * MIRV, z=Sf.R[:, 2] * MIRV),
+        S=Sr, Hf=Frame(Hf.o * MIRV, x=Hf.R[:, 0] * MIRV, z=Hf.R[:, 2] * MIRV),
         host=s["host"].replace("left_", "right_"), other=s["other"].replace("left_", "right_"),
-        axis_pt=s["axis_pt"] * MIRV, axis=s["axis"] * MIRV, rng=(-s["rng"][1], -s["rng"][0]))
+        axis_pt=s["axis_pt"] * MIRV, axis=s["axis"] * MIRV, rng=(-s["rng"][1], -s["rng"][0]), kind=s["kind"],
+        cable={"+y": "-y", "-y": "+y"}.get(s["cable"], s["cable"]))
 
 
 # ---------------------------------------------------------------- servo-side features
-def housing(Sf):
+def housing(Sf, kind="MG92B"):
+    d.use(kind)
     return U(rboxr(Sf, (d.X0 - WALL, -d.HW - WALL, d.FLOOR), (d.X1 + WALL, d.HW + WALL, d.SV["TOP"] + WALL), 1.2),
-             *[cyl(Frame(Sf.world(p), x=Sf.R[:, 0], z=Sf.R[:, 1]), 2.9, -d.HW - WALL, d.HW + WALL) for p in lid_screws()])
+             *[cyl(Frame(Sf.world(p), x=Sf.R[:, 0], z=Sf.R[:, 1]), 2.9, -d.HW - WALL, d.HW + WALL) for p in lid_screws(kind)])
 
 
-def lid_screws():
+def lid_screws(kind="MG92B"):
+    d.use(kind)
     zm = (d.ZB + d.SV["TOP"]) / 2
     return [(d.X0 - 2.2, 0, zm), (d.X1 + 2.2, 0, zm)]
 
 
-def pocket(Sf):
+def pocket(Sf, kind="MG92B", cable="end"):
+    """Servo pocket sized from the datasheet (see design.SERVO_TYPES). The cable leaves the case at the
+    spline end (x = X0), just above the bottom cover: the slot runs from the pocket floor up 10 mm, straight out
+    past the case end (cable="end"); where the part is thick there it bends round just past the end and leaves
+    through the side wall (cable="+y" / "-y", servo frame) or runs up beside the case to the part's top face ("up")."""
+    d.use(kind)
     e = (d.SV["EARLEN"] - d.SV["L"]) / 2
+    cw, ch, cl = d.CABLE
+    if cable == "up":       # out past the end along the floor, then up beside the lid screw to the part's top face
+        side = U(boxr(Sf, (d.X0 - 9.5, -cw, d.ZB), (d.X0 + 0.6, cw, d.ZB + 8.0)),
+                 boxr(Sf, (d.X0 - 9.5, -cw, d.ZB), (d.X0 - 5.6, cw, -13.5)))
+    elif cable != "end":
+        sg = 1.0 if cable == "+y" else -1.0
+        side = boxr(Sf, (d.X0 - 5.0, -cw if sg > 0 else -(d.HW + cl), d.ZB), (d.X0 + 0.6, (d.HW + cl) if sg > 0 else cw, d.ZB + ch))
+    else:
+        side = boxr(Sf, (d.X0 - cl, -cw, d.ZB), (d.X0 + 0.6, cw, d.ZB + ch))
     return U(boxr(Sf, (d.X0, -d.HW, d.ZB), (d.X1, d.HW, d.SV["TOP"] + 0.01)),
              boxr(Sf, (d.X0 - e - 0.3, -d.HW, d.SV["EAR"][0] - 0.2), (d.X1 + e + 0.3, d.HW, d.SV["EAR"][1] + 0.2)),
              cyl(Sf, 3.6, d.ZB - 0.8, d.ZB + 0.1),
-             boxr(Sf, (d.X1 - 0.6, -2.2, d.ZB), (d.X1 + WALL + 3.0, 2.2, d.SV["EAR"][0])),     # cable exit
-             cyl(Sf, 6.5, d.SV["TOP"] - 0.1, 1.0),
-             boxr(Sf, (0, -4.0, d.SV["TOP"] - 0.1), (8.5, 4.0, d.SV["TOP"] + WALL + 0.6)))
+             side,                                                                      # cable exit, spline end
+             cyl(Sf, 6.5, d.SV["TOP"] - 0.1, 1.0),                                       # round gear tower + spline
+             boxr(Sf, (0, -4.0, d.SV["TOP"] - 0.1), (8.5, 4.0, -3.3)))                   # small gear bump next to it
 
 
-def lid_region(Sf):
+def lid_region(Sf, kind="MG92B"):
+    d.use(kind)
     return boxr(Sf, (d.X0 - 5.2, 0.0, d.FLOOR - 4), (d.X1 + 5.2, 80, -3.4))
 
 
-def lid_screw_cuts(Sf):
+def lid_screw_cuts(Sf, kind="MG92B"):
     c = []
-    for p in lid_screws():
+    for p in lid_screws(kind):
         Fr = Frame(Sf.world(p), x=Sf.R[:, 0], z=Sf.R[:, 1])    # +z = lid side
         c += [cyl(Fr, d.M2_CLR, -0.01, 3.0), cyl(Fr, d.M2_HEAD, 3.0, 60), cyl(Fr, d.M2_PILOT, -7, 0.01)]
     return U(*c)
@@ -100,7 +124,8 @@ def horn_cuts(Sf):
              *[cyl(Sf, 0.7, -1, 4.6, c=(5.0 * np.cos(a), 5.0 * np.sin(a))) for a in np.radians([45, 225])])
 
 
-def other_clear(Sf):
+def other_clear(Sf, kind="MG92B"):
+    d.use(kind)
     return cyl(Sf, 9.9, d.FLOOR - 2, -1.1)
 
 
@@ -145,7 +170,17 @@ def ankle_layout():
     return out, pp, pr
 
 
-ANK, PP, PR = ankle_layout()
+def ankle_pinned():
+    """Ankle servos stay where the first print had them (cranks, rods and feet unchanged)."""
+    J = g1.micro_joints()
+    pp = J["left_ankle_pitch"][2] * S; pr = J["left_ankle_roll"][2] * S
+    fr = json.load(open(os.path.join(os.path.dirname(__file__), "ankle_frames.json")))
+    out = [dict(S=Frame(np.array(a["o"]), x=np.array(a["x"]), z=np.array(a["z"])), fill=a["fill"], side=a["side"]) for a in fr]
+    for a in out: a["S"].kind = "MG92B"
+    return out, pp, pr
+
+
+ANK, PP, PR = ankle_pinned() if os.path.exists(os.path.join(os.path.dirname(__file__), "ankle_frames.json")) else ankle_layout()
 CRANK = 9.0     # horn arm hole radius used as crank
 
 
@@ -311,9 +346,9 @@ def torso_interior(vol, grid, base):
 
 
 # ---------------------------------------------------------------- per-link edit list
-def servo_envelope(Sf, pad):
+def servo_envelope(Sf, pad, kind="MG92B"):
     """Bare servo case + mounting ears, grown by pad: what a neighbouring part must keep clear of."""
-    SV = d.SV; a, L, W = SV["A"], SV["L"], SV["W"]
+    d.use(kind); SV = d.SV; a, L, W = SV["A"], SV["L"], SV["W"]
     return U(boxr(Sf, (-a - pad, -W / 2 - pad, SV["BOT"] - pad), (L - a + pad, W / 2 + pad, SV["TOP"] + pad)),
              boxr(Sf, (-a - 4.7 - pad, -W / 2 - pad, SV["EAR"][0] - pad), (L - a + 4.7 + pad, W / 2 + pad, SV["EAR"][1] + pad)))
 
@@ -323,28 +358,29 @@ def link_edits(name):
     for k, s in SERVOS.items():
         Sf = s["S"]
         if s["host"] == name:
-            adds.append(housing(Sf)); cuts += [pocket(Sf), host_clear(Sf), lid_screw_cuts(Sf)]; lids.append(Sf)
+            kd = s["kind"]
+            adds.append(housing(Sf, kd)); cuts += [pocket(Sf, kd, s["cable"]), host_clear(Sf), lid_screw_cuts(Sf, kd)]; lids.append((Sf, kd))
         if s["other"] == name:
-            adds.append(horn_boss(Sf, 8.0 if (name == "torso" and "shoulder" in k) else 26.0)); cuts += [horn_cuts(Sf), other_clear(Sf)]
+            adds.append(horn_boss(Sf, 8.0 if (name == "torso" and "shoulder" in k) else 26.0)); cuts += [horn_cuts(s["Hf"]), other_clear(Sf, s["kind"])]
             # rotate the host relative to this link: host is the child -> +angle, host is the parent -> -angle
             host_is_child = g1assemble_parent(s["host"]) == name
             rng = s["rng"] if not host_is_child else (-s["rng"][1], -s["rng"][0])
             sweeps.append((near_axis(cached_shape(s["host"]), s["axis_pt"], s["axis"], 24.0), s["axis_pt"], s["axis"], rng))
     # servos housed in a neighbouring part: clear their case + ears (+0.6 mm) where they sit and swing past this part
     J = g1.micro_joints()
-    nb_servos = [(s["S"], s["host"]) for s in SERVOS.values()] + [(a["S"], "left_knee_link") for a in ANK]
-    for Sf, host in nb_servos:
+    nb_servos = [(s["S"], s["host"], s["kind"]) for s in SERVOS.values()] + [(a["S"], "left_knee_link", "MG92B") for a in ANK]
+    for Sf, host, kd in nb_servos:
         if host == name: continue
         for j, (par, chi, pt, ax, lim) in J.items():
             if {par, chi} != {name, host}: continue
             rng = RANGE[jbase(j)]
             host_is_child = chi == host
             rng = rng if not host_is_child else (-rng[1], -rng[0])
-            sweeps.append((servo_envelope(Sf, 0.6), pt * S, ax, rng))
+            sweeps.append((servo_envelope(Sf, 0.6, kd), pt * S, ax, rng))
     if name == "left_knee_link":
         for a in ANK:
             Sf = a["S"]
-            adds.append(housing(Sf)); cuts += [pocket(Sf), lid_screw_cuts(Sf), cyl(Sf, 10.5, -3.4, 30)]; lids.append(Sf)
+            adds.append(housing(Sf)); cuts += [pocket(Sf), lid_screw_cuts(Sf), cyl(Sf, 10.5, -3.4, 30)]; lids.append((Sf, "MG92B"))
         cuts.append(cyl(Frame(PP, x=(1, 0, 0), z=(0, 1, 0)), d.M2_PILOT, -30, 30))          # ankle pitch pin
     if name == "head":
         cuts += [cached_shape("torso_env", 0.3), cached_shape("torso", 0.3)]   # filled outline + the built torso: nothing hangs into the bay
@@ -420,7 +456,8 @@ def build(name):
     for a in adds:   # grow box to include bulges (coarse probe)
         pass
     # enlarge box by servo envelopes hosted here
-    for Sf in lids:
+    for Sf, kd in lids:
+        d.use(kd)
         c = np.array([Sf.world(p) for p in [(x, y, z) for x in (d.X0 - 5, d.X1 + 5) for y in (-9, 9) for z in (d.FLOOR - 2, 4)]])
         lo = np.minimum(lo, c.min(0)); hi = np.maximum(hi, c.max(0))
     for k, s in SERVOS.items():
@@ -457,8 +494,8 @@ def build(name):
     # pieces: sequential lids, then body
     pieces = {}
     taken = None
-    for i, Sf in enumerate(lids):
-        R = grid.eval(lid_region(Sf))
+    for i, (Sf, kd) in enumerate(lids):
+        R = grid.eval(lid_region(Sf, kd))
         if taken is not None: R = np.maximum(R, -taken)
         pieces[f"lid{i + 1}"] = np.maximum(vol, R)
         taken = R if taken is None else np.minimum(taken, R)

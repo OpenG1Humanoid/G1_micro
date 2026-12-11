@@ -147,17 +147,22 @@ def write_scad():
 
 
 def fit_test():
-    """Servo pocket (body + lid, exactly as in the robot) and a horn socket disc."""
+    """Print these first: one servo pocket per servo type (body + lid, exactly as in the robot, cable slot at the
+    spline end) and a horn socket disc. If your servo drops in and the lid closes, every holder of that type fits."""
     from sdf import Frame, U, D, I, rboxr, rcyl, halfspace
     from mesh import Grid, mc, decimate
     import g1build as gb
     Sf = Frame((0, 0, 0))
-    solid = gb.housing(Sf)
-    cut = U(gb.pocket(Sf), gb.lid_screw_cuts(Sf))
-    g = Grid((-14, -12, -36), (24, 12, 2), 0.2)
-    for tag, keep in (("body", halfspace(Sf, 1, 0.0, keep_above=False)), ("lid", halfspace(Sf, 1, 0.0))):
-        V, F = mc(g.eval(I(D(solid, cut), keep)), g); V, F = decimate(V, F, 0.002, 0)
-        W, _ = flat_down(V, F); write_stl(os.path.join(OUT, "print", "fit_test", f"servo_pocket_{tag}.stl"), W, F)
+    for kind in ("MG92B", "MG90S"):
+        solid = gb.housing(Sf, kind)
+        cut = U(gb.pocket(Sf, kind), gb.lid_screw_cuts(Sf, kind))
+        g = Grid((-20, -12, -40), (24, 12, 2), 0.2)
+        for tag, keep in (("body", halfspace(Sf, 1, 0.0, keep_above=False)), ("lid", halfspace(Sf, 1, 0.0))):
+            V, F = mc(g.eval(I(D(solid, cut), keep)), g); V, F = decimate(V, F, 0.002, 0)
+            W, _ = flat_down(V, F); write_stl(os.path.join(OUT, "print", "fit_test", f"servo_pocket_{kind}_{tag}.stl"), W, F)
+    for old in ("servo_pocket_body.stl", "servo_pocket_lid.stl"):
+        q = os.path.join(OUT, "print", "fit_test", old)
+        if os.path.exists(q): os.remove(q)
     disc = D(rcyl(Sf, 11.0, -1.0, 4.0, 0.6), gb.horn_cuts(Sf))
     g = Grid((-12, -12, -2), (12, 12, 5), 0.15)
     V, F = mc(g.eval(disc), g); V, F = decimate(V, F, 0.002, 0)

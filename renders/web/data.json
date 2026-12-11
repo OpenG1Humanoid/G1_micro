@@ -7,116 +7,116 @@
    {
     "joint": "hip_pitch",
     "side": "left",
-    "x": 57.61,
-    "y": 44.21
+    "x": 57.29,
+    "y": 44.75
    },
    {
     "joint": "hip_roll",
     "side": "left",
-    "x": 65.36,
-    "y": 47.0
+    "x": 66.64,
+    "y": 47.07
    },
    {
     "joint": "hip_yaw",
     "side": "left",
-    "x": 64.04,
-    "y": 60.59
+    "x": 65.01,
+    "y": 61.0
    },
    {
     "joint": "knee",
     "side": "left",
-    "x": 62.4,
-    "y": 69.18
+    "x": 62.97,
+    "y": 69.17
    },
    {
     "joint": "waist",
     "side": "centre",
-    "x": 53.16,
-    "y": 38.39
+    "x": 52.36,
+    "y": 38.36
    },
    {
     "joint": "shoulder_pitch",
     "side": "left",
-    "x": 66.94,
-    "y": 18.45
+    "x": 67.39,
+    "y": 18.33
    },
    {
     "joint": "shoulder_roll",
     "side": "left",
-    "x": 72.29,
-    "y": 18.11
+    "x": 72.97,
+    "y": 18.29
    },
    {
     "joint": "shoulder_yaw",
     "side": "left",
-    "x": 79.08,
-    "y": 29.08
+    "x": 80.13,
+    "y": 29.5
    },
    {
     "joint": "elbow",
     "side": "left",
-    "x": 78.61,
-    "y": 34.38
+    "x": 79.2,
+    "y": 34.92
    },
    {
     "joint": "hip_pitch",
     "side": "right",
-    "x": 50.32,
-    "y": 43.62
+    "x": 48.87,
+    "y": 44.07
    },
    {
     "joint": "hip_roll",
     "side": "right",
-    "x": 42.46,
-    "y": 45.14
+    "x": 41.62,
+    "y": 45.04
    },
    {
     "joint": "hip_yaw",
     "side": "right",
-    "x": 39.71,
-    "y": 58.62
+    "x": 38.61,
+    "y": 58.87
    },
    {
     "joint": "knee",
     "side": "right",
-    "x": 43.59,
-    "y": 67.65
+    "x": 43.05,
+    "y": 67.56
    },
    {
     "joint": "shoulder_pitch",
     "side": "right",
-    "x": 39.87,
-    "y": 16.26
+    "x": 39.43,
+    "y": 16.06
    },
    {
     "joint": "shoulder_roll",
     "side": "right",
-    "x": 33.22,
-    "y": 14.94
+    "x": 32.06,
+    "y": 14.98
    },
    {
     "joint": "shoulder_yaw",
     "side": "right",
-    "x": 29.44,
-    "y": 25.06
+    "x": 28.34,
+    "y": 25.3
    },
    {
     "joint": "elbow",
     "side": "right",
-    "x": 28.58,
-    "y": 30.33
+    "x": 27.93,
+    "y": 30.77
    },
    {
     "joint": "ankle",
     "side": "left",
-    "x": 64.71,
-    "y": 80.92
+    "x": 65.51,
+    "y": 80.98
    },
    {
     "joint": "ankle",
     "side": "right",
-    "x": 39.28,
-    "y": 78.86
+    "x": 38.01,
+    "y": 78.75
    }
   ]
  },
@@ -133,22 +133,22 @@
      "kind": "servo",
      "label": "hip pitch",
      "joint": "hip_pitch",
-     "x": 56.48,
-     "y": 64.69
+     "x": 59.31,
+     "y": 62.56
     },
     {
      "kind": "servo",
      "label": "waist",
      "joint": "waist",
-     "x": 41.75,
-     "y": 30.6
+     "x": 51.47,
+     "y": 33.2
     },
     {
      "kind": "servo",
      "label": "hip pitch",
      "joint": "hip_pitch",
-     "x": 37.15,
-     "y": 54.59
+     "x": 43.14,
+     "y": 54.1
     }
    ]
   },
@@ -164,40 +164,40 @@
      "kind": "socket",
      "label": "horn socket: waist",
      "joint": "waist",
-     "x": 49.57,
+     "x": 49.54,
      "y": 91.27
     },
     {
      "kind": "socket",
      "label": "horn socket: shoulder pitch",
      "joint": "shoulder_pitch",
-     "x": 67.48,
+     "x": 67.46,
      "y": 36.83
     },
     {
      "kind": "socket",
      "label": "horn socket: shoulder pitch",
      "joint": "shoulder_pitch",
-     "x": 30.97,
+     "x": 30.94,
      "y": 31.7
     },
     {
      "kind": "board",
      "label": "PCA9685 servo driver",
-     "x": 47.86,
+     "x": 47.84,
      "y": 37.57
     },
     {
      "kind": "board",
      "label": "2S 300 mAh LiPo",
-     "x": 51.57,
+     "x": 51.54,
      "y": 43.7
     },
     {
      "kind": "board",
      "label": "6 V UBEC",
-     "x": 45.78,
-     "y": 45.54
+     "x": 45.75,
+     "y": 45.53
     }
    ]
   },
@@ -213,15 +213,15 @@
      "kind": "servo",
      "label": "hip roll",
      "joint": "hip_roll",
-     "x": 54.02,
-     "y": 42.74
+     "x": 54.16,
+     "y": 42.99
     },
     {
      "kind": "socket",
      "label": "horn socket: hip pitch",
      "joint": "hip_pitch",
-     "x": 40.78,
-     "y": 34.67
+     "x": 42.52,
+     "y": 34.24
     }
    ]
   },
@@ -237,15 +237,15 @@
      "kind": "socket",
      "label": "horn socket: hip roll",
      "joint": "hip_roll",
-     "x": 61.78,
-     "y": 28.49
+     "x": 61.8,
+     "y": 28.34
     },
     {
      "kind": "socket",
      "label": "horn socket: hip yaw",
      "joint": "hip_yaw",
-     "x": 50.28,
-     "y": 89.06
+     "x": 50.27,
+     "y": 89.05
     }
    ]
   },
@@ -261,15 +261,15 @@
      "kind": "servo",
      "label": "hip yaw",
      "joint": "hip_yaw",
-     "x": 54.15,
-     "y": 28.13
+     "x": 54.43,
+     "y": 28.78
     },
     {
      "kind": "servo",
      "label": "knee",
      "joint": "knee",
-     "x": 46.17,
-     "y": 65.82
+     "x": 45.98,
+     "y": 65.36
     }
    ]
   },
@@ -285,21 +285,21 @@
      "kind": "servo",
      "label": "outer ankle crank",
      "joint": "ankle",
-     "x": 52.17,
-     "y": 36.75
+     "x": 52.14,
+     "y": 36.52
     },
     {
      "kind": "servo",
      "label": "inner ankle crank",
      "joint": "ankle",
-     "x": 52.7,
-     "y": 67.74
+     "x": 52.66,
+     "y": 67.5
     },
     {
      "kind": "socket",
      "label": "horn socket: knee",
      "joint": "knee",
-     "x": 45.24,
+     "x": 44.12,
      "y": 18.69
     }
    ]
@@ -317,14 +317,14 @@
      "label": "heel stud: outer rod (86 mm)",
      "joint": "ankle",
      "x": 81.41,
-     "y": 38.28
+     "y": 38.29
     },
     {
      "kind": "socket",
      "label": "heel stud: inner rod (41 mm)",
      "joint": "ankle",
      "x": 57.72,
-     "y": 32.24
+     "y": 32.25
     }
    ]
   },
@@ -340,15 +340,15 @@
      "kind": "servo",
      "label": "shoulder pitch",
      "joint": "shoulder_pitch",
-     "x": 31.52,
-     "y": 58.12
+     "x": 30.84,
+     "y": 57.5
     },
     {
      "kind": "servo",
      "label": "shoulder roll",
      "joint": "shoulder_roll",
-     "x": 58.86,
-     "y": 49.97
+     "x": 60.21,
+     "y": 50.27
     }
    ]
   },
@@ -364,14 +364,14 @@
      "kind": "socket",
      "label": "horn socket: shoulder roll",
      "joint": "shoulder_roll",
-     "x": 46.67,
+     "x": 46.92,
      "y": 32.0
     },
     {
      "kind": "socket",
      "label": "horn socket: shoulder yaw",
      "joint": "shoulder_yaw",
-     "x": 49.02,
+     "x": 49.28,
      "y": 87.64
     }
    ]
@@ -388,15 +388,15 @@
      "kind": "servo",
      "label": "shoulder yaw",
      "joint": "shoulder_yaw",
-     "x": 49.6,
-     "y": 47.84
+     "x": 50.03,
+     "y": 47.1
     },
     {
      "kind": "servo",
      "label": "elbow",
      "joint": "elbow",
-     "x": 49.25,
-     "y": 73.81
+     "x": 49.36,
+     "y": 73.87
     }
    ]
   },
@@ -412,8 +412,8 @@
      "kind": "socket",
      "label": "horn socket: elbow",
      "joint": "elbow",
-     "x": 77.91,
-     "y": 32.74
+     "x": 77.9,
+     "y": 32.87
     }
    ]
   },
@@ -431,7 +431,7 @@
   {
    "f0": 0,
    "f1": 15,
-   "text": "Servo drops into its pocket, lead through the cable slot"
+   "text": "Servo drops into its pocket; the lead leaves through the slot at the spline end"
   },
   {
    "f0": 15,

@@ -45,6 +45,7 @@ class Frame:
         f = Frame.__new__(Frame)
         f.o = self.o + self.R @ np.asarray(d, float)
         f.R = self.R.copy()
+        if hasattr(self, "kind"): f.kind = self.kind
         return f
 
 

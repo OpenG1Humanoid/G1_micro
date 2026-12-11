@@ -10,7 +10,8 @@ S = 0.35
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "placements.json")
 
 
-def pts_case():
+def pts_case(kind="MG92B"):
+    d.use(kind)
     xs = np.arange(d.X0 - WALL, d.X1 + WALL + 1e-6, 1.0)
     ys = np.arange(-d.HW - WALL, d.HW + WALL + 1e-6, 1.0)
     zs = np.arange(d.FLOOR, d.SV["TOP"] + WALL + 1e-6, 1.0)
@@ -35,10 +36,10 @@ def inside(occ, lo, W):
     return r
 
 
-def place(host, other, p, a, vox, obst=None, halfspace=None, keep=None, margin=0.5):
+def place(host, other, p, a, vox, obst=None, halfspace=None, keep=None, margin=0.5, kind="MG92B"):
     """obst: cKDTree of points other servos occupy (already padded); halfspace: (n, d) keeps the case where
     case @ n >= d; keep: dict(z, t) to only spin the servo about its own axis (horn stays where it is)."""
-    C, Hn = pts_case(), pts_horn()
+    C, Hn = pts_case(kind), pts_horn()
     oh, lh = vox[host]; oo, lo_ = vox[other]
     best = None
     sgns = (1, -1) if keep is None else (1 if np.dot(keep["z"], a) > 0 else -1,)
@@ -46,7 +47,7 @@ def place(host, other, p, a, vox, obst=None, halfspace=None, keep=None, margin=0
         for th in np.radians(np.arange(0, 360, 5)):
             x, y, z = frame(a * sgn, th); R = np.stack([x, y, z], 1)
             Cl, Hl = C @ R.T, Hn @ R.T
-            ts = np.arange(-35, 35.1, 1.0) if keep is None else [keep["t"]]
+            ts = np.arange(-35, 35.1, 1.0) if keep is None else keep.get("ts", [keep["t"]])
             for t in ts:
                 o = p + z * t
                 if halfspace is not None and ((Cl + o) @ halfspace[0] < halfspace[1]).any(): continue
@@ -66,9 +67,9 @@ from scipy.spatial import cKDTree
 CL = 0.3
 
 
-def envelope(r, pad):
+def envelope(r, pad, kind="MG92B"):
     """Points filling a placed servo's case + ear band, grown by pad (mm), world coords."""
-    SV = d.SV; A, L, W = SV["A"], SV["L"], SV["W"]
+    d.use(kind); SV = d.SV; A, L, W = SV["A"], SV["L"], SV["W"]
     boxes = [((-A - pad, -W / 2 - pad, SV["BOT"] - pad), (L - A + pad, W / 2 + pad, SV["TOP"] + pad)),
              ((-A - 4.7 - pad, -W / 2 - pad, SV["EAR"][0] - pad), (L - A + 4.7 + pad, W / 2 + pad, SV["EAR"][1] + pad))]
     P = np.concatenate([np.stack(np.meshgrid(*[np.arange(lo[i], hi[i] + 1e-6, 0.5) for i in range(3)], indexing="ij"), -1).reshape(-1, 3)
@@ -89,7 +90,7 @@ def swept(P, pt, ax, lim):
 
 
 RANGE = {"hip_pitch": (-130, 90), "hip_roll": (-25, 90), "hip_yaw": (-90, 90), "knee": (-5, 140), "waist_yaw": (-90, 90),
-         "shoulder_pitch": (-175, 120), "shoulder_roll": (-20, 120), "shoulder_yaw": (-120, 120), "elbow": (-60, 120)}
+         "shoulder_pitch": (-175, 120), "shoulder_roll": (-20, 120), "shoulder_yaw": (-120, 120), "elbow": (-50, 120)}
 
 
 def obstacles_for(k, res, J):
@@ -100,12 +101,12 @@ def obstacles_for(k, res, J):
     for k2, r2 in res.items():
         if k2 == k: continue
         if r2["host"] == host:
-            pts.append(envelope(r2, CL)); continue
+            pts.append(envelope(r2, CL, d.kind_of(k2))); continue
         for j, (par, chi, p, a, lim) in J.items():
             if {par, chi} == {host, r2["host"]}:
                 lo_, hi_ = RANGE[j.replace("left_", "")]
                 rng = (lo_, hi_) if r2["host"] == chi else (-hi_, -lo_)     # motion of the other part relative to this one
-                pts.append(swept(envelope(r2, WALL + 0.6), p * S, a, rng))
+                pts.append(swept(envelope(r2, WALL + 0.6, d.kind_of(k2)), p * S, a, rng))
     return cKDTree(np.concatenate(pts)) if pts else None
 
 
@@ -115,7 +116,7 @@ def conflicts(res, J):
     for i, k in enumerate(keys):
         T = obstacles_for(k, res, J)
         if T is None: continue
-        C = pts_case(); z = np.array(res[k]["z"]); x = np.array(res[k]["x"]); R = np.stack([x, np.cross(z, x), z], 1)
+        C = pts_case(d.kind_of(k)); z = np.array(res[k]["z"]); x = np.array(res[k]["x"]); R = np.stack([x, np.cross(z, x), z], 1)
         n = int((T.query(C @ R.T + np.array(res[k]["o"]), k=1, distance_upper_bound=0.5)[0] < 0.5).sum())
         if n: out.append((k, n))
     return out
@@ -133,7 +134,8 @@ MOVE_FIRST = ["left_hip_pitch", "waist_yaw", "left_shoulder_roll", "left_shoulde
 
 
 def halfspace_for(k):
-    return (np.array([0, 1.0, 0]), 0.15) if k == "left_hip_pitch" else None     # its mirror twin sits across y = 0
+    # its mirror twin sits across y = 0: the two pocket floors back to back, sharing one wall
+    return (np.array([0, 1.0, 0]), -0.8) if k == "left_hip_pitch" else None
 
 
 if __name__ == "__main__":
@@ -165,10 +167,10 @@ if __name__ == "__main__":
         T = obstacles_for(k, res, J)
         o, z = np.array(res[k]["o"]), np.array(res[k]["z"])
         keep = dict(z=z, t=float(np.dot(o - p * S, z / np.linalg.norm(z))))
-        r = place(host, other, p * S, a, vox, obst=T, halfspace=halfspace_for(k), keep=keep)
+        r = place(host, other, p * S, a, vox, obst=T, halfspace=halfspace_for(k), keep=keep, kind=d.kind_of(k))
         how = "spun about its own axis (horn unchanged)"
         if r is None:
-            r = place(host, other, p * S, a, vox, obst=T, halfspace=halfspace_for(k)); how = "moved (horn position changed)"
+            r = place(host, other, p * S, a, vox, obst=T, halfspace=halfspace_for(k), kind=d.kind_of(k)); how = "moved (horn position changed)"
         if r is None:
             print("NO ROOM for", k); break
         r.update(host=host, other=other, axis_pt=(p * S).tolist(), axis=a.tolist(), lim=lim, moved=how)
